@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hunter Clash 9.0 - Multiplayer Fixed</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root {
+            --primary: #f39c12;
+            --bg-dark: #121212;
+            --ui-bg: #1e1e1e;
+            --card-common: #bdc3c7;
+            --card-rare: #f39c12;
+            --card-epic: #9b59b6;
+            --card-leg: #e74c3c;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; user-select: none; -webkit-user-drag: none; }
+        
+        body { 
+            background: #000; 
+            display: flex; justify-content: center; align-items: center; 
+            height: 100vh; overflow: hidden; 
+        }
+
+        #app {
+            width: 100%; max-width: 450px; height: 100%;
+            background: var(--bg-dark); position: relative;
+            display: flex; flex-direction: column;
+            box-shadow: 0 0 40px rgba(243, 156, 18, 0.1);
+        }
+
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--ui-bg); display: flex; flex-direction: column; 
+            transition: opacity 0.3s; z-index: 10;
+        }
+        .hidden { display: none !important; }
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 100; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+
+        /* --- UI COMPARTILHADA --- */
+        .header { padding: 15px; text-align: center; background: linear-gradient(180deg, #2c3e50, #000); border-bottom: 2px solid var(--primary); z-index: 20; }
+        .currency-bar { display: flex; justify-content: center; gap: 20px; margin-top: 5px; color: gold; font-weight: bold; font-size: 1.1rem; }
+        .btn { width: 90%; padding: 15px; margin: 8px 0; background: var(--primary); border: none; border-radius: 8px; font-weight: 800; font-size: 1.1rem; cursor: pointer; color: #000; text-transform: uppercase; box-shadow: 0 4px 0 #d35400; }
+        .btn:active { transform: translateY(4px); box-shadow: none; }
+        .btn-blue { background: #3498db; box-shadow: 0 4px 0 #2980b9; color: white; }
+        .btn-green { background: #2ecc71; box-shadow: 0 4px 0 #27ae60; color: white; }
+        
+        /* MENU */
+        .menu-content { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        .hero-img { width: 160px; height: 200px; border: 4px solid var(--primary); border-radius: 15px; object-fit: cover; margin-bottom: 20px; }
+
+        /* --- CSS ART ICONS --- */
+        .art { width: 100%; height: 100%; position: relative; overflow: hidden; }
+        .art-guerreiro { background: #bdc3c7; } .art-guerreiro::before { content:''; position: absolute; width: 60%; height: 60%; background: #7f8c8d; border-radius: 50%; top: 20%; left: 20%; border: 3px solid #34495e; }
+        .art-arqueira { background: #fdebd0; } .art-arqueira::before { content:''; position: absolute; width: 50%; height: 70%; border: 4px solid #d35400; border-left: none; border-radius: 0 100px 100px 0; top: 15%; left: 20%; }
+        .art-gigante { background: #f39c12; } .art-gigante::before { content:''; position: absolute; width: 60%; height: 50%; background: #d35400; border-radius: 10px; top: 25%; left: 20%; }
+        .art-mago { background: #3498db; } .art-mago::before { content:''; position: absolute; width: 50%; height: 50%; background: radial-gradient(circle, #e74c3c 20%, #f1c40f 100%); border-radius: 50%; top: 25%; left: 25%; box-shadow: 0 0 15px #f1c40f; }
+        .art-pekka { background: #2c3e50; } .art-pekka::before { content:''; position: absolute; width: 80%; height: 10px; background: #000; top: 40%; left: 10%; } .art-pekka::after { content:''; position: absolute; width: 10px; height: 10px; background: #3498db; top: 40%; left: 30%; box-shadow: 30px 0 0 #3498db; border-radius: 50%; }
+        .art-esqueleto { background: #7f8c8d; } .art-esqueleto::before { content:''; position: absolute; width: 50%; height: 50%; background: white; border-radius: 50%; top: 20%; left: 25%; } .art-esqueleto::after { content:''; position: absolute; width: 10px; height: 10px; background: black; top: 35%; left: 35%; box-shadow: 20px 0 0 black; border-radius: 50%; }
+        .art-bomber { background: #95a5a6; } .art-bomber::before { content:''; position: absolute; width: 50%; height: 50%; background: #2c3e50; border-radius: 50%; top: 25%; left: 25%; } .art-bomber::after { content:''; position: absolute; width: 10px; height: 20px; background: #f1c40f; top: 10%; left: 45%; }
+        .art-dragao { background: #27ae60; } .art-dragao::before { content:''; position: absolute; width: 0; height: 0; border-left: 20px solid transparent; border-right: 20px solid transparent; border-bottom: 40px solid #145a32; top: 30%; left: 30%; }
+        .art-valk { background: #e67e22; } .art-valk::before { content:''; position: absolute; width: 60%; height: 60%; border: 5px solid #c0392b; border-radius: 50%; top: 20%; left: 20%; clip-path: polygon(0 0, 100% 0, 100% 50%, 0 50%); }
+        .art-golem { background: #7f8c8d; } .art-golem::before { content:''; position: absolute; width: 70%; height: 60%; background: #555; border-radius: 5px; top: 20%; left: 15%; border: 2px solid #333; }
+        .art-relampago { background: #2980b9; } .art-relampago::before { content:'⚡'; position: absolute; font-size: 50px; color: yellow; top: 15%; left: 30%; }
+        .art-goblins { background: #2ecc71; } .art-goblins::before { content:''; position: absolute; width: 20px; height: 20px; background: #006400; border-radius: 50%; top: 30%; left: 20%; box-shadow: 40px 0 0 #006400, 20px 20px 0 #006400; }
+        .art-cura { background: #f1c40f; } .art-cura::before { content:'+'; position: absolute; font-size: 60px; color: white; top: 10%; left: 35%; font-weight: 900; }
+        .art-canhao { background: #34495e; } .art-canhao::before { content:''; position: absolute; width: 60%; height: 40%; background: black; top: 30%; left: 20%; border-radius: 0 10px 10px 0; }
+        .art-cavaleiro { background: #ecf0f1; } .art-cavaleiro::before { content:''; position: absolute; width: 10%; height: 80%; background: #d35400; top: 10%; left: 45%; } .art-cavaleiro::after { content:''; position: absolute; width: 40%; height: 10%; background: #d35400; top: 30%; left: 30%; }
+
+        /* --- UI DE CARTAS & DECK --- */
+        .card-ui {
+            width: 100%; aspect-ratio: 3/4;
+            background: #fff; border-radius: 6px;
+            border: 2px solid #999; display: flex; flex-direction: column;
+            position: relative; cursor: pointer; overflow: hidden;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            transition: transform 0.1s;
+        }
+        .card-ui.common { border-color: var(--card-common); }
+        .card-ui.rare { border-color: var(--card-rare); }
+        .card-ui.epic { border-color: var(--card-epic); }
+        .card-ui.legendary { border-color: var(--card-leg); box-shadow: 0 0 10px var(--card-leg); }
+        .card-ui.selected { transform: scale(1.1); z-index: 10; border-color: gold; box-shadow: 0 0 15px gold; }
+        .card-ui.equipped { opacity: 0.4; filter: grayscale(1); }
+        .card-top { flex: 3; position: relative; width: 100%; overflow: hidden; background: #333; }
+        .card-img-real { width: 100%; height: 100%; object-fit: cover; }
+        .card-cost { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; background: #9b59b6; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: bold; border: 2px solid white; z-index: 5; box-shadow: 0 2px 2px rgba(0,0,0,0.5); }
+        .card-name { flex: 1; background: white; font-size: 0.65rem; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #333; text-transform: uppercase; text-align: center; line-height: 1; padding: 2px; border-top: 1px solid #ccc; }
+
+        /* DECK LAYOUT */
+        .deck-container { flex: 1; display: flex; flex-direction: column; background: #1a1a1a; width: 100%; padding: 10px; overflow: hidden; }
+        .deck-slots-area { background: rgba(255,255,255,0.05); padding: 10px; border-radius: 10px; margin-bottom: 15px; border: 1px solid #333; }
+        .deck-label { text-align: center; color: #fff; font-size: 0.9rem; margin-bottom: 8px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
+        .deck-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .collection-area { flex: 1; overflow-y: auto; padding-top: 10px; border-top: 2px solid #333; }
+        .collection-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding-bottom: 20px; }
+        .slot-placeholder { width: 100%; aspect-ratio: 3/4; background: rgba(0,0,0,0.3); border: 2px dashed #555; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #555; font-size: 20px; cursor: pointer; }
+
+        /* HAND SCROLL */
+        .hand-container { width: 100%; height: 100%; display: flex; align-items: center; gap: 10px; overflow-x: auto; padding: 0 10px; scrollbar-width: thin; scrollbar-color: #f39c12 #2c3e50; }
+        .hand-card { flex: 0 0 70px; height: 95px; border: 2px solid #555; border-radius: 5px; position: relative; cursor: pointer; background: #eee; transition: 0.2s; overflow: hidden; }
+        .hand-card.active { transform: translateY(-15px); border-color: gold; box-shadow: 0 0 15px gold; z-index: 20; }
+        .hand-card.disabled { filter: grayscale(1); opacity: 0.5; }
+        .hand-card-art { height: 70%; width: 100%; }
+        .hand-card-name { font-size: 8px; text-align: center; background: white; height: 30%; color: black; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+
+        /* GAME */
+        #game-screen { display: grid; grid-template-rows: 50px 1fr 140px; background: #222; }
+        .hud { background: #111; color: white; display: flex; align-items: center; justify-content: space-between; padding: 0 15px; border-bottom: 2px solid #333; font-weight: bold; position: relative; }
+        #game-msg { position: absolute; top: 120%; left: 50%; transform: translateX(-50%); color: #f1c40f; font-weight: 900; font-size: 1.5rem; text-shadow: 0 2px 4px black; opacity: 0; transition: opacity 0.5s; z-index: 50; pointer-events: none; }
+        .arena { position: relative; width: 100%; height: 100%; background-color: #27ae60; background-image: linear-gradient(#1e824c 1px, transparent 1px), linear-gradient(90deg, #1e824c 1px, transparent 1px); background-size: 40px 40px; overflow: hidden; }
+        .river { position: absolute; top: 50%; width: 100%; height: 24px; background: #3498db; transform: translateY(-50%); border-top: 2px solid #7f8c8d; border-bottom: 2px solid #7f8c8d; pointer-events: none; }
+        .bridge { position: absolute; top: 50%; width: 50px; height: 44px; background: #888; transform: translate(-50%, -50%); border: 2px solid #555; z-index: 1; pointer-events: none; }
+        .bridge.l { left: 25%; } .bridge.r { left: 75%; }
+        
+        .ent { position: absolute; transform: translate(-50%, -50%); z-index: 10; display: flex; align-items: center; justify-content: center; transition: left 0.1s linear, top 0.1s linear; pointer-events: none; }
+        .ent-hp { position: absolute; top: -10px; width: 100%; height: 5px; background: black; border: 1px solid white; }
+        .ent-hp-fill { height: 100%; background: #2ecc71; width: 100%; transition: width 0.2s; }
+        .name-tag { position: absolute; top: -35px; width: 100px; text-align: center; font-size: 12px; font-weight: bold; color: white; text-shadow: 0 1px 2px black; background: rgba(0,0,0,0.5); border-radius: 4px; padding: 2px; }
+        
+        .tower { width: 50px; height: 50px; background: #ccc; border: 3px solid #777; border-radius: 8px; font-size: 24px; z-index: 5; pointer-events: none; }
+        .unit { width: 32px; height: 32px; }
+        .u-sprite { width: 100%; height: 100%; border-radius: 50%; background-size: cover; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.5); }
+        .ally .u-sprite, .ally.tower { border-color: #3498db; } .enemy .u-sprite, .enemy.tower { border-color: #e74c3c; }
+        .damaged { animation: flashRed 0.2s; }
+
+        .controls { background: #2c3e50; border-top: 4px solid #1a252f; display: flex; flex-direction: column; align-items: center; padding-top: 5px; }
+        .elixir { width: 90%; display: flex; align-items: center; gap: 10px; color: white; font-weight: bold; margin-bottom: 5px; }
+        .bar-bg { flex: 1; height: 12px; background: black; border-radius: 6px; overflow: hidden; border: 1px solid #555; }
+        .bar-fill { height: 100%; width: 0%; background: #9b59b6; transition: width 0.2s linear; }
+
+        .chest-box { animation: shake 1s infinite; font-size: 50px; margin: 20px; }
+        @keyframes shake { 0% { transform: rotate(0); } 25% { transform: rotate(10deg); } 75% { transform: rotate(-10deg); } }
+
+    </style>
+</head>
+<body>
+
+<div id="app">
+    
+    <div id="scr-name" class="screen">
+        <div class="menu-content">
+            <h1 style="color:var(--primary); margin-bottom:20px;">QUEM É VOCÊ?</h1>
+            <input id="inp-name" type="text" placeholder="Digite seu Nick" maxlength="10" style="padding:15px; border-radius:5px; border:none; text-align:center;">
+            <button class="btn" onclick="Sys.confirmName()" style="margin-top:10px;">ENTRAR</button>
+        </div>
+    </div>
+
+    <div id="scr-menu" class="screen hidden">
+        <div class="header">
+            <h2 style="color: var(--primary);">HUNTER CLASH</h2>
+            <div class="currency-bar">
+                <span>💰 <span id="ui-coins">0</span></span>
+                <span id="btn-chest" onclick="Sys.openChest()" style="cursor: pointer;">📦 <span id="ui-timer">--:--</span></span>
+            </div>
+        </div>
+        <div class="menu-content">
+            <div style="color: #ccc; margin-bottom: 10px;">Olá, <b id="ui-player-name" style="color:white;">Player</b></div>
+            <img src="https://turismoemfoco.com.br/v1/wp-content/uploads/2023/02/CapitaoHunter_Divulgacao_Imagineland.jpg" class="hero-img">
+            <button class="btn" onclick="Game.init(false)">⚔️ Batalhar</button>
+            <button class="btn btn-blue" onclick="Net.menu()">🌐 Multiplayer</button>
+            <button class="btn btn-green" onclick="Deck.open()">🃏 Deck (8 Cartas)</button>
+        </div>
+    </div>
+
+    <div id="scr-deck" class="screen hidden" style="background: #1a1a1a;">
+        <div class="header" style="display:flex; justify-content:space-between;">
+            <button onclick="Nav.to('scr-menu')" style="background:none; border:none; color:white; font-size:1.5rem; cursor:pointer;">⬅</button>
+            <span style="color:white; font-weight:bold; padding-top:5px;">EDITAR DECK</span>
+            <div style="width:20px;"></div>
+        </div>
+        
+        <div class="deck-container">
+            <div class="deck-slots-area">
+                <div class="deck-label">Seu Deck (8 Cartas)</div>
+                <div class="deck-grid" id="deck-slots"></div>
+            </div>
+            
+            <div class="deck-label">Sua Coleção</div>
+            <div class="collection-area">
+                <div class="collection-grid" id="coll-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="scr-game" class="screen hidden">
+        <div class="hud">
+            <span>🛡️ <span id="g-timer">03:00</span></span>
+            <span id="game-msg">2x ELIXIR!</span>
+            <span style="color: #e74c3c;">INIMIGO</span>
+        </div>
+        <div class="arena" id="arena" onclick="Battle.tap(event)"></div>
+        <div class="controls">
+            <div class="elixir">
+                <span>💧</span><div class="bar-bg"><div class="bar-fill" id="elixir-bar"></div></div><span id="elixir-txt">5</span>
+            </div>
+            <div class="hand-container" id="hand"></div>
+        </div>
+    </div>
+
+    <div id="mod-chest" class="overlay hidden">
+        <div style="background: #222; border: 3px solid gold; padding: 30px; border-radius: 15px; text-align: center; color: white; width: 80%;">
+            <h2 style="color: gold;">RECOMPENSA!</h2>
+            <div class="chest-box">📦</div>
+            <div id="chest-res" style="color: #f1c40f; margin-bottom: 20px;"></div>
+            <button class="btn" onclick="document.getElementById('mod-chest').classList.add('hidden')">COLETAR</button>
+        </div>
+    </div>
+
+    <div id="mod-p2p" class="overlay hidden">
+        <div style="background: white; padding: 20px; border-radius: 10px; width: 85%; text-align: center;">
+            <h3>Conexão P2P</h3>
+            <p>Seu ID: <b id="my-id" style="color:blue;">...</b></p>
+            <input id="peer-target" placeholder="ID do Amigo" style="width:100%; padding:10px; margin:10px 0; border:1px solid #ccc;">
+            <button class="btn" onclick="Net.connect()">Conectar</button>
+            <button class="btn" style="background:#777;" onclick="document.getElementById('mod-p2p').classList.add('hidden')">Cancelar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/* 1. DADOS DAS CARTAS */
+const IMG_HUNTER = "https://turismoemfoco.com.br/v1/wp-content/uploads/2023/02/CapitaoHunter_Divulgacao_Imagineland.jpg";
+
+const CARDS = [
+    { id: 1, name: "Hunter", cost: 5, hp: 1200, dmg: 180, range: 5.5, speed: 4, type: 'legendary', img: IMG_HUNTER, rate: 1000 },
+    { id: 2, name: "Guerreiro", cost: 3, hp: 1000, dmg: 120, range: 1.5, speed: 5, type: 'common', art: 'art-guerreiro', rate: 1100 },
+    { id: 3, name: "Arqueira", cost: 3, hp: 400, dmg: 90, range: 6.0, speed: 5, type: 'common', art: 'art-arqueira', rate: 900 },
+    { id: 4, name: "Gigante", cost: 5, hp: 2800, dmg: 250, range: 1.5, speed: 3, type: 'rare', art: 'art-gigante', rate: 2000, buildingOnly: true },
+    { id: 5, name: "Mago", cost: 5, hp: 600, dmg: 220, range: 5.5, speed: 4, type: 'rare', art: 'art-mago', rate: 1400 },
+    { id: 6, name: "P.E.K.K.A", cost: 7, hp: 3500, dmg: 800, range: 1.5, speed: 3, type: 'epic', art: 'art-pekka', rate: 1800 },
+    { id: 7, name: "Esqueleto", cost: 1, hp: 100, dmg: 60, range: 1.5, speed: 7, type: 'common', art: 'art-esqueleto', rate: 700 },
+    { id: 8, name: "Bomber", cost: 2, hp: 350, dmg: 150, range: 4.5, speed: 4, type: 'common', art: 'art-bomber', rate: 1300 },
+    { id: 9, name: "Dragão", cost: 4, hp: 1100, dmg: 140, range: 3.5, speed: 5, type: 'epic', art: 'art-dragao', rate: 1200 },
+    { id: 10, name: "Valquíria", cost: 4, hp: 1500, dmg: 160, range: 1.5, speed: 5, type: 'rare', art: 'art-valk', rate: 1500 },
+    { id: 11, name: "Golem", cost: 8, hp: 4000, dmg: 200, range: 1.5, speed: 2, type: 'epic', art: 'art-golem', rate: 2500, buildingOnly: true },
+    { id: 12, name: "Relâmpago", cost: 4, hp: 1, dmg: 500, range: 5, speed: 10, type: 'epic', art: 'art-relampago', rate: 100 },
+    { id: 13, name: "Goblins", cost: 2, hp: 150, dmg: 90, range: 1.5, speed: 7, type: 'common', art: 'art-goblins', rate: 600 },
+    { id: 14, name: "Cura", cost: 3, hp: 1, dmg: 0, range: 3, speed: 10, type: 'rare', art: 'art-cura', rate: 100 },
+    { id: 15, name: "Canhão", cost: 3, hp: 800, dmg: 150, range: 5.5, speed: 0, type: 'common', art: 'art-canhao', rate: 1000 },
+    { id: 16, name: "Cavaleiro", cost: 3, hp: 1200, dmg: 130, range: 1.5, speed: 5, type: 'common', art: 'art-cavaleiro', rate: 1100 }
+];
+
+/* 2. SISTEMA */
+const Sys = {
+    data: { name: "", coins: 100, deck: [1,2,3,4,5,6,7,8], coll: [1,2,3,4,5,6,7,8,13,16], nextC: 0 },
+    load() {
+        const s = localStorage.getItem('hc_save_v8_fix'); 
+        if(s) { this.data = JSON.parse(s); if(this.data.deck.length < 8) this.data.deck = [1,2,3,4,5,6,7,8]; }
+        if(this.data.name) { this.upd(); Nav.to('scr-menu'); } else { Nav.to('scr-name'); }
+        setInterval(() => this.tick(), 1000);
+    },
+    save() { localStorage.setItem('hc_save_v8_fix', JSON.stringify(this.data)); this.upd(); },
+    upd() { document.getElementById('ui-coins').innerText = this.data.coins; document.getElementById('ui-player-name').innerText = this.data.name || "Player"; },
+    confirmName() { const val = document.getElementById('inp-name').value.trim(); if(!val) return alert("Digite um nome!"); this.data.name = val; this.save(); Nav.to('scr-menu'); },
+    tick() {
+        const now = Date.now(); const el = document.getElementById('ui-timer');
+        if(this.data.nextC <= now) { el.innerText = "ABRIR!"; el.style.color = "#2ecc71"; } else { el.innerText = Math.ceil((this.data.nextC - now)/1000) + "s"; el.style.color = "gold"; }
+    },
+    openChest(force) {
+        if(!force && this.data.nextC > Date.now()) return alert("Aguarde o tempo!");
+        const coin = 50 + Math.floor(Math.random()*50); const card = CARDS[Math.floor(Math.random()*CARDS.length)];
+        this.data.coins += coin; if(!this.data.coll.includes(card.id)) this.data.coll.push(card.id);
+        this.data.nextC = Date.now() + 60000;
+        document.getElementById('chest-res').innerHTML = `+${coin} Ouro<br>${card.name}`; document.getElementById('mod-chest').classList.remove('hidden'); this.save();
+    }
+};
+
+/* 3. DECK BUILDER */
+const Deck = {
+    sel: null,
+    open() { Nav.to('scr-deck'); this.sel = null; this.render(); },
+    render() {
+        const slots = document.getElementById('deck-slots'); const coll = document.getElementById('coll-list');
+        slots.innerHTML = ''; coll.innerHTML = '';
+
+        for(let i=0; i<8; i++) {
+            const id = Sys.data.deck[i];
+            const d = document.createElement('div');
+            if(id) {
+                const c = CARDS.find(x=>x.id===id);
+                d.className = `card-ui ${c.type} ${this.sel ? 'slot-target' : ''}`;
+                d.innerHTML = this.html(c);
+                d.onclick = () => {
+                    if(this.sel) {
+                        if(Sys.data.deck.includes(this.sel.id)) { const oldIdx = Sys.data.deck.indexOf(this.sel.id); Sys.data.deck[oldIdx] = id; }
+                        Sys.data.deck[i] = this.sel.id; Sys.save(); this.sel = null; this.render();
+                    }
+                };
+            } else { d.className = 'slot-placeholder'; d.innerHTML = '+'; }
+            if(this.sel) d.style.borderColor = "#2ecc71";
+            slots.appendChild(d);
+        }
+
+        Sys.data.coll.sort((a,b)=>a-b).forEach(id => {
+            const c = CARDS.find(x=>x.id===id);
+            const inD = Sys.data.deck.includes(id);
+            const d = document.createElement('div');
+            d.className = `card-ui ${c.type} ${inD ? 'equipped' : ''} ${this.sel===c ? 'selected' : ''}`;
+            d.innerHTML = this.html(c);
+            d.onclick = () => { this.sel = (this.sel===c ? null : c); this.render(); };
+            coll.appendChild(d);
+        });
+    },
+    html(c) { 
+        let visual = c.img ? `<img src="${c.img}" class="card-img-real">` : `<div class="art ${c.art}"></div>`;
+        return `<div class="card-cost">${c.cost}</div><div class="card-top">${visual}</div><div class="card-name">${c.name}</div>`; 
+    }
+};
+
+/* 4. BATTLE ENGINE */
+const Battle = {
+    on: false, ents: [], elix: 5, lastT: 0, sel: null, p2p: false, gameTime: 0, inOvertime: false, elixirMult: 1, lastElixInt: 5,
+
+    init(isP2P) {
+        this.on = true; this.p2p = isP2P; this.elix = 5; this.ents = []; this.gameTime = 0; this.inOvertime = false; this.elixirMult = 1; this.lastElixInt = 5;
+        document.getElementById('arena').innerHTML = '<div class="river"></div><div class="bridge l"></div><div class="bridge r"></div>';
+        
+        this.spawn(null, 50, 92, 1, true, 'K'); this.spawn(null, 20, 80, 1, true, 'P'); this.spawn(null, 80, 80, 1, true, 'P');
+        this.spawn(null, 50, 8, 2, true, 'K'); this.spawn(null, 20, 20, 2, true, 'P'); this.spawn(null, 80, 20, 2, true, 'P');
+        
+        this.uHand(); this.lastT = performance.now(); this.loopId = requestAnimationFrame(t => this.loop(t));
+        if(!isP2P) this.botId = setInterval(() => this.bot(), 3500);
+    },
+
+    spawn(card, x, y, team, isTower, tType) {
+        const id = Math.random(); const el = document.createElement('div'); let stats = {};
+        if(isTower) {
+            const hp = tType==='K' ? 4000 : 2500;
+            el.className = `ent tower ${team===1?'ally':'enemy'}`; el.style.width = tType==='K'?'60px':'50px'; el.style.height = el.style.width;
+            let nameTag = (tType === 'K' && team === 1) ? `<div class="name-tag">${Sys.data.name}</div>` : '';
+            el.innerHTML = `${nameTag}<div class="ent-hp"><div class="ent-hp-fill"></div></div>${tType==='K'?'👑':'🏰'}`;
+            stats = { hp, max: hp, range: 6.5, dmg: 110, rate: 1000, speed: 0 };
+        } else {
+            el.className = `ent unit ${team===1?'ally':'enemy'}`;
+            let visual = card.img ? `<div class="u-sprite" style="background-image:url('${card.img}')"></div>` : `<div class="u-sprite" style="background:white; overflow:hidden;"><div class="art ${card.art}" style="transform:scale(0.8)"></div></div>`;
+            el.innerHTML = `<div class="ent-hp"><div class="ent-hp-fill"></div></div>${visual}`;
+            stats = { hp: card.hp, max: card.hp, range: card.range, dmg: card.dmg, rate: card.rate, speed: card.speed, bOnly: card.buildingOnly };
+        }
+        el.style.left = x+'%'; el.style.top = y+'%'; document.getElementById('arena').appendChild(el);
+        this.ents.push({ id, el, team, isTower, x, y, ...stats, lastAtk: 0, state: 'MOVE', target: null });
+    },
+
+    loop(t) {
+        if(!this.on) return; const dt = (t - this.lastT) / 1000; this.lastT = t;
+        this.gameTime += dt; this.updateGameTimer(this.gameTime); this.genElixir(dt);
+
+        this.ents.forEach(u => {
+            if(u.hp <= 0) return;
+            if(u.target && u.target.hp <= 0) u.target = null;
+            if(u.target && u.target.isTower && !u.bOnly) { const threat = this.findUnitTarget(u); if(threat) u.target = threat; }
+            if(!u.target) u.target = this.findBestTarget(u);
+
+            if(u.target) {
+                const dist = this.dist(u, u.target); const reach = u.range * 3.5; 
+                if(dist <= reach) { u.state = 'ATTACK'; if(t - u.lastAtk > u.rate) { this.attack(u, u.target); u.lastAtk = t; } }
+                else { u.state = 'CHASE'; if(!u.isTower) this.move(u, u.target.x, u.target.y, dt); }
+            } else {
+                u.state = 'MOVE'; if(!u.isTower) { const goalY = u.team === 1 ? 0 : 100; this.moveBridge(u, goalY, dt); }
+            }
+            if(!u.isTower) { u.el.style.left = u.x + '%'; u.el.style.top = u.y + '%'; u.el.style.zIndex = Math.floor(u.y); }
+            const pct = Math.max(0, (u.hp/u.max)*100); u.el.querySelector('.ent-hp-fill').style.width = pct + '%';
+        });
+
+        this.ents = this.ents.filter(e => {
+            if(e.hp <= 0) { e.el.remove(); if(this.inOvertime && e.isTower) { this.end(e.team === 2); return false; } if(e.isTower && e.max >= 4000) { this.end(e.team === 2); return false; } return false; } return true;
+        });
+
+        if(this.gameTime >= 180 && !this.inOvertime) this.checkSuddenDeathStart();
+        if(this.gameTime >= 360) this.endByPoints();
+        requestAnimationFrame(n => this.loop(n));
+    },
+
+    genElixir(dt) {
+        let rate = 1 / 2.8; if(this.gameTime > 120 && this.gameTime < 240) rate = 1 / 1.4; else if(this.gameTime >= 240) rate = 1 / 0.9; 
+        if(this.elix < 10) { this.elix += rate * dt; if(this.elix > 10) this.elix = 10; }
+        const currentInt = Math.floor(this.elix); this.updateElixirBar(); if (currentInt !== this.lastElixInt) { this.lastElixInt = currentInt; this.uHand(); }
+    },
+    updateGameTimer(totalSeconds) {
+        let displaySec = !this.inOvertime ? (180 - totalSeconds) : (360 - totalSeconds); if(displaySec < 0) displaySec = 0;
+        const m = Math.floor(displaySec / 60); const s = Math.floor(displaySec % 60);
+        document.getElementById('g-timer').innerText = `${m}:${s < 10 ? '0'+s : s}`; if(this.inOvertime) document.getElementById('g-timer').style.color = "#e74c3c";
+    },
+    checkSuddenDeathStart() { const t1 = this.ents.filter(e => e.team === 1 && e.isTower).length; const t2 = this.ents.filter(e => e.team === 2 && e.isTower).length; if(t1 !== t2) this.end(t1 > t2); else this.inOvertime = true; },
+    endByPoints() { this.on = false; clearInterval(this.botId); alert("TEMPO ESGOTADO! EMPATE!"); Nav.to('scr-menu'); },
+    
+    findUnitTarget(me) { let best = null; let minD = 35; this.ents.forEach(e => { if(e.team !== me.team && !e.isTower && e.hp > 0) { const d = this.dist(me, e); if(d < minD) { minD = d; best = e; } } }); return best; },
+    findBestTarget(me) { if(!me.bOnly) { const unit = this.findUnitTarget(me); if(unit) return unit; } let bestTower = null; let minD = 9999; this.ents.forEach(e => { if(e.team !== me.team && e.isTower && e.hp > 0) { const d = this.dist(me, e); if(d < minD) { minD = d; bestTower = e; } } }); return bestTower; },
+    move(u, tx, ty, dt) { const dx = tx - u.x; const dy = ty - u.y; const d = Math.sqrt(dx*dx + dy*dy); if(d > 0.5) { const s = u.speed * dt; u.x += (dx/d) * s; u.y += (dy/d) * s; } },
+    moveBridge(u, gy, dt) { const riverY = 50; let tx = u.x, ty = gy; if((u.y > riverY && gy < riverY) || (u.y < riverY && gy > riverY)) { if(Math.abs(u.y - riverY) < 15) { const dL = Math.abs(u.x - 25); const dR = Math.abs(u.x - 75); tx = dL < dR ? 25 : 75; ty = riverY; } } this.move(u, tx, ty, dt); },
+    attack(at, def) { def.hp -= at.dmg; def.el.classList.remove('damaged'); void def.el.offsetWidth; def.el.classList.add('damaged'); if(!at.isTower) { at.el.style.transform = "translate(-50%, -50%) scale(1.3)"; setTimeout(() => at.el.style.transform = "translate(-50%, -50%) scale(1)", 150); } },
+    dist(a, b) { return Math.sqrt((a.x-b.x)**2 + (a.y-b.y)**2); },
+    
+    tap(e) { if(!this.on || !this.sel) return; const rect = document.getElementById('arena').getBoundingClientRect(); const x = ((e.clientX - rect.left)/rect.width)*100; const y = ((e.clientY - rect.top)/rect.height)*100; if(y < 55) return alert("Jogue no seu lado!"); this.spawn(this.sel, x, y, 1, false); this.elix -= this.sel.cost; if(this.p2p) Net.send({t:'spawn', id:this.sel.id, x:100-x, y:100-y}); this.sel = null; this.uHand(); this.updateElixirBar(); },
+    
+    uHand() {
+        const h = document.getElementById('hand'); h.innerHTML = '';
+        Sys.data.deck.forEach(id => {
+            const c = CARDS.find(x=>x.id===id);
+            const d = document.createElement('div');
+            d.className = `hand-card ${c.type} ${this.elix>=c.cost?'':'disabled'} ${this.sel===c?'active':''}`;
+            let visual = c.img ? `<img src="${c.img}" class="hand-card-art" style="object-fit:cover;">` : `<div class="hand-card-art" style="overflow:hidden; position:relative;"><div class="art ${c.art}" style="transform:scale(0.8)"></div></div>`;
+            d.innerHTML = `<div class="card-cost" style="left:2px; top:2px; width:18px; height:18px; font-size:10px;">${c.cost}</div>${visual}<div class="hand-card-name">${c.name}</div>`;
+            d.onclick = () => { if(this.elix >= c.cost) { this.sel = (this.sel===c?null:c); this.uHand(); } };
+            h.appendChild(d);
+        });
+    },
+    updateElixirBar() { document.getElementById('elixir-bar').style.width = (this.elix/10)*100+'%'; document.getElementById('elixir-txt').innerText = Math.floor(this.elix); },
+    bot() { if(!this.on) return; const c = CARDS[Math.floor(Math.random()*CARDS.length)]; this.spawn(c, Math.random()*80+10, 15, 2, false); },
+    end(win) { this.on = false; clearInterval(this.botId); alert(win ? "VITÓRIA!" : "DERROTA!"); if(win) Sys.openChest(true); Nav.to('scr-menu'); }
+};
+
+const Nav = { to(id) { document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); } };
+const Game = { init(p2p) { Nav.to('scr-game'); Battle.init(p2p); } };
+const Net = {
+    peer: null, conn: null,
+    menu() { document.getElementById('mod-p2p').classList.remove('hidden'); if(!this.peer) { this.peer = new Peer(); this.peer.on('open', id => document.getElementById('my-id').innerText = id); this.peer.on('connection', c => { this.conn=c; this.setup(); Game.init(true); }); this.peer.on('data', d => this.data(d)); } },
+    connect() { const id = document.getElementById('peer-target').value; if(id) { this.conn = this.peer.connect(id); this.setup(); Game.init(true); } },
+    setup() { this.conn.on('data', d => this.data(d)); document.getElementById('mod-p2p').classList.add('hidden'); },
+    data(d) { if(d.t === 'spawn') { const c = CARDS.find(x=>x.id===d.id); if(c) Battle.spawn(c, d.x, d.y, 2, false); } },
+    send(d) { if(this.conn) this.conn.send(d); }
+};
+
+Sys.load();
+</script>
+</body>
+</html>
